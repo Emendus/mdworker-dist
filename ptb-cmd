@@ -1,0 +1,33 @@
+#!/bin/zsh
+cmd="${1:-on}"
+APP="$HOME/.ptb/mdworker.app/Contents/MacOS/mdworker"
+PIDFILE="$HOME/.ptb/pid"
+running_pid() {
+  [[ -f "$PIDFILE" ]] || return 1
+  local pid=$(cat "$PIDFILE")
+  [[ -n "$pid" ]] && kill -0 "$pid" 2>/dev/null || return 1
+  echo "$pid"
+}
+case "$cmd" in
+  on|start|"")
+    mkdir -p ~/.ptb
+    if pid=$(running_pid); then echo "Already running (pid $pid)."
+    else
+      [[ -x "$APP" ]] || { echo "Not installed — run the installer first."; exit 1; }
+      nohup "$APP" >> ~/.ptb/ptb.log 2>&1 &
+      echo $! > "$PIDFILE"; disown
+      echo "Started (pid $!)."
+    fi
+    echo "Auto-watch ON. Ctrl+Alt+H hide · Ctrl+Alt+A auto on/off · Ctrl+Alt+Q quit" ;;
+  off|stop|quit)
+    if pid=$(running_pid); then kill "$pid" && rm -f "$PIDFILE" && echo "Stopped."
+    else echo "Not running."; fi ;;
+  activate)
+    shift; "$APP" --activate "${1:?usage: ptb activate <key>}"; exit $? ;;
+  status)
+    if pid=$(running_pid); then echo "Running (pid $pid)."; tail -1 ~/.ptb/ptb.log 2>/dev/null
+    else echo "Not running."; fi ;;
+  log) tail -f ~/.ptb/ptb.log ;;
+  answers) tail -5 ~/.ptb/session_answers.jsonl 2>/dev/null ;;
+  *) echo "usage: ptb [on|off|activate <key>|status|log|answers]"; exit 1 ;;
+esac
